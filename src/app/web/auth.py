@@ -5,7 +5,7 @@ from flask import Blueprint, abort, g, redirect, render_template, request, sessi
 from ..app import limiter
 from ..service.helper import Severity
 from ..service.profile import get_profile
-from ..service.user import authenticate, create_user
+from ..service.user import authenticate, create_guest, create_user
 from .helpers import err_message, err_status
 from .security import is_safe_path
 
@@ -21,6 +21,7 @@ class CurrentUser:
     nickname: str | None
     avatar: str | None
     login: str
+    is_guest: bool
 
 
 def _remember(user: CurrentUser) -> None:
@@ -29,6 +30,7 @@ def _remember(user: CurrentUser) -> None:
         'nickname': user.nickname,
         'avatar': user.avatar,
         'login': user.login,
+        'is_guest': user.is_guest,
     }
 
 
@@ -45,7 +47,10 @@ def _cached_user(user_id: int) -> CurrentUser | None:
         return None
     if avatar is not None and not isinstance(avatar, str):
         return None
-    return CurrentUser(id=user_id, nickname=nickname, avatar=avatar, login=login)
+    is_guest = profile.get('is_guest')
+    if not isinstance(is_guest, bool):
+        return None
+    return CurrentUser(id=user_id, nickname=nickname, avatar=avatar, login=login, is_guest=is_guest)
 
 
 def load_current_user() -> None:
@@ -65,8 +70,10 @@ def load_current_user() -> None:
 
     res = get_profile(user_id=user_id)
     if res:
-        nickname, avatar, login = res.value
-        g.user = CurrentUser(id=user_id, nickname=nickname, avatar=avatar, login=login)
+        nickname, avatar, login, is_guest = res.value
+        g.user = CurrentUser(
+            id=user_id, nickname=nickname, avatar=avatar, login=login, is_guest=is_guest,
+        )
         _remember(g.user)
         return
     if res.severity is Severity.INFO:
@@ -85,6 +92,12 @@ def require_login():
     return redirect(url_for('auth.login'))
 
 
+def forbid_guest():
+    ''' Гость остаётся только в комнате, участии и смене ника '''
+    if g.user is not None and g.user.is_guest:
+        abort(403)
+
+
 def _start_session(user_id: int):
     ''' Новая сессия после входа: защита от фиксации сессии '''
     session.clear()
@@ -95,6 +108,13 @@ def _start_session(user_id: int):
 def _next_url() -> str:
     target = request.values.get('next')
     return target if is_safe_path(target) else url_for('home.index')
+
+
+def _enter(user_id: int, login_name: str, nickname: str | None, avatar: str | None, is_guest: bool):
+    _start_session(user_id)
+    _remember(CurrentUser(
+        id=user_id, nickname=nickname, avatar=avatar, login=login_name, is_guest=is_guest,
+    ))
 
 
 @bp.route('/login', methods=['GET', 'POST'])
@@ -113,9 +133,8 @@ def login():
             errors=[err_message(res)], login=login_value, next=request.form.get('next'),
         ), err_status(res)
 
-    user_id, login_name, nickname, avatar, *_ = res.value
-    _start_session(user_id)
-    _remember(CurrentUser(id=user_id, nickname=nickname, avatar=avatar, login=login_name))
+    user_id, login_name, nickname, avatar, _is_admin, is_guest = res.value
+    _enter(user_id, login_name, nickname, avatar, is_guest)
     return redirect(_next_url())
 
 
@@ -134,10 +153,34 @@ def register():
             'auth/register.html', errors=[err_message(res)], login=login_value,
         ), err_status(res)
 
-    user_id, login_name, nickname, avatar, *_ = res.value
-    _start_session(user_id)
-    _remember(CurrentUser(id=user_id, nickname=nickname, avatar=avatar, login=login_name))
+    user_id, login_name, nickname, avatar, _is_admin, is_guest = res.value
+    _enter(user_id, login_name, nickname, avatar, is_guest)
     return redirect(url_for('home.index'))
+
+
+@bp.post('/guest')
+@limiter.limit(REGISTER_LIMIT)
+def guest():
+    if g.user is not None:
+        return redirect(url_for('home.index'))
+
+    nickname = request.form.get('nickname')
+    if not isinstance(nickname, str):
+        nickname = ''
+    res = create_guest(nickname=nickname)
+    if not res:
+        template = 'auth/register.html' if request.form.get('back') == 'register' else 'auth/login.html'
+        return render_template(
+            template,
+            errors=[err_message(res)],
+            open_guest=True,
+            guest_nickname=nickname,
+            next=request.form.get('next'),
+        ), err_status(res)
+
+    user_id, login_name, nickname, avatar, _is_admin, is_guest = res.value
+    _enter(user_id, login_name, nickname, avatar, is_guest)
+    return redirect(_next_url())
 
 
 @bp.post('/logout')

@@ -3,11 +3,12 @@ from __future__ import annotations
 from flask import Blueprint, g, render_template
 from ..service.profile import get_profile
 from ..service.session import get_session, get_sessions
-from .auth import require_login
+from .auth import forbid_guest, require_login
 from .helpers import render_error
 
 bp = Blueprint('history', __name__, url_prefix='/history')
 bp.before_request(require_login)
+bp.before_request(forbid_guest)
 
 
 @bp.get('')

@@ -28,11 +28,13 @@
       <a class="ui-btn" href="{{ url_for('profile.index') }}">Мой профиль</a>
     </nav>
     <nav class="home__menu" aria-label="Ролевки">
+      {% if not current_user.is_guest %}
       <form method="post" action="{{ url_for('room.create') }}">
         {{ forms.csrf_field() }}
         <button class="ui-btn" type="submit">Начать ролевку</button>
       </form>
       <a class="ui-btn" href="{{ url_for('history.index') }}">История ролевок</a>
+      {% endif %}
       <form class="ui-join" method="post" action="{{ url_for('room.join') }}">
         {{ forms.csrf_field() }}
         <input
@@ -55,9 +57,11 @@
         </button>
       </form>
     </nav>
+    {% if not current_user.is_guest %}
     <nav class="home__menu" aria-label="Сценарии">
       <a class="ui-btn" href="{{ url_for('library.index') }}">Мои сценарии</a>
     </nav>
+    {% endif %}
   </div>
   <form class="home__logout" method="post" action="{{ url_for('auth.logout') }}">
     {{ forms.csrf_field() }}

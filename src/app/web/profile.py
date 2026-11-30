@@ -3,7 +3,7 @@ from __future__ import annotations
 from flask import Blueprint, g, redirect, render_template, request, session, url_for
 from ..service.profile import PatchProfile, get_profile, update_profile
 from ..service.user import change_login, change_password
-from .auth import CurrentUser, _remember, require_login
+from .auth import CurrentUser, _remember, forbid_guest, require_login
 from .helpers import err_message, err_status
 
 bp = Blueprint('profile', __name__, url_prefix='/profile')
@@ -14,8 +14,10 @@ def _remember_profile() -> None:
     ''' Обновить логин в сессии после смены, чтобы страница не показывала старый '''
     fresh = get_profile(user_id=g.user.id)
     if fresh:
-        nickname, avatar, login = fresh.value
-        _remember(CurrentUser(id=g.user.id, nickname=nickname, avatar=avatar, login=login))
+        nickname, avatar, login, is_guest = fresh.value
+        _remember(CurrentUser(
+            id=g.user.id, nickname=nickname, avatar=avatar, login=login, is_guest=is_guest,
+        ))
     else:
         session.pop('profile', None)
 
@@ -57,6 +59,7 @@ def account_get():
 
 @bp.post('/login')
 def login():
+    forbid_guest()
     new_login = request.form.get('new_login')
     res = change_login(user_id=g.user.id, password=request.form.get('password'), new_login=new_login)
     if not res:
@@ -74,6 +77,7 @@ def login():
 
 @bp.post('/password')
 def password():
+    forbid_guest()
     res = change_password(
         user_id=g.user.id,
         old_password=request.form.get('old_password'),

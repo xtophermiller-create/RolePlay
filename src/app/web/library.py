@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from flask import Blueprint, g, redirect, render_template, request, url_for
 from ..service.scenario import create_scenario, delete_scenario, get_scenarios
-from .auth import require_login
+from .auth import forbid_guest, require_login
 from .helpers import err_message, err_status
 
 bp = Blueprint('library', __name__, url_prefix='/library')
 bp.before_request(require_login)
+bp.before_request(forbid_guest)
 
 
 def _render_library(*, errors: list[str] | None = None, status: int = 200):

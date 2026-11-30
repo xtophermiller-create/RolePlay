@@ -6,6 +6,7 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/button.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/field.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/profile.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/popup.css') }}">
 <script type="module" src="{{ url_for('static', filename='js/profile.js') }}"></script>
 {% endblock %}
 {% block main_class %}screen screen--profile{% endblock %}
@@ -25,6 +26,7 @@
     <label class="ui-field">
       <input class="ui-field__input" type="text" name="nickname" value="{{ nickname or '' }}" placeholder="Никнейм" required autocomplete="nickname" spellcheck="false">
     </label>
+    {% if not current_user.is_guest %}
     <div class="ui-join">
       <p class="profile__join-value" aria-label="Логин">{{ login or '' }}</p>
       <button class="ui-btn ui-btn--icon" type="button" data-profile-open="login" aria-label="Изменить логин">
@@ -41,6 +43,7 @@
         </svg>
       </button>
     </div>
+    {% endif %}
     <button class="ui-btn ui-btn--positive ui-btn--pill profile__save" type="submit">Сохранить</button>
   </form>
   {% if errors and not open_popup %}
@@ -50,6 +53,7 @@
   {% endif %}
 </div>
 
+{% if not current_user.is_guest %}
 <div class="profile-popup" data-profile-popup="login" {% if open_popup != 'login' %}hidden{% endif %}>
   <div class="profile-popup__backdrop" data-profile-close></div>
   <div class="profile-popup__panel" role="dialog" aria-modal="true" aria-labelledby="profile-login-title">
@@ -109,4 +113,5 @@
     </form>
   </div>
 </div>
+{% endif %}
 {% endblock %}

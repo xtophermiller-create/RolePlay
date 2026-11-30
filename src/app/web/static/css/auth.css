@@ -56,6 +56,11 @@
   gap: var(--stack-gap);
 }
 
-.auth__submit {
+.auth__submit,
+.auth__guest {
   width: 100%;
+}
+
+.auth__guest {
+  margin-top: 14px;
 }

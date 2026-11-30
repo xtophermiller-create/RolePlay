@@ -35,6 +35,9 @@ class EditorNamespace(Namespace):
     def on_connect(self, auth=None):
         # CSRF на сокет не действует: пускаем только владельца, service проверяет по user_id из сессии
         user_id = session.get('user_id')
+        profile = session.get('profile')
+        if isinstance(profile, dict) and profile.get('is_guest') is True:
+            raise ConnectionRefusedError('scenario not available')
         scenario_id = auth.get('scenario_id') if isinstance(auth, dict) else None
         res = open_draft(user_id=user_id, scenario_id=scenario_id)
         if not res:

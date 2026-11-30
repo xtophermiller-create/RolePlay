@@ -8,12 +8,27 @@ from ..service.room import (
     choose_role, choose_scenario, start_session, finish_session,
 )
 from ..service.scenario import get_scenarios
-from .auth import require_login
+from .auth import forbid_guest, require_login
 from .helpers import err_message, err_status, form_int, render_error
 from .room_socket import broadcast_room, not_in_room
 
 bp = Blueprint('room', __name__, url_prefix='/room')
 bp.before_request(require_login)
+
+_GUEST_BLOCKED = frozenset({
+    'room.create',
+    'room.scenario_form',
+    'room.scenario',
+    'room.start',
+    'room.finish',
+    'room.close',
+})
+
+
+@bp.before_request
+def _block_guest_host_actions():
+    if request.endpoint in _GUEST_BLOCKED:
+        forbid_guest()
 
 CONNECT_LIMIT = '20 per minute'
 

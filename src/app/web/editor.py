@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from flask import Blueprint, g, redirect, render_template, url_for
 from ..service.draft import open_draft
-from .auth import require_login
+from .auth import forbid_guest, require_login
 from .helpers import render_error
 
 bp = Blueprint('editor', __name__, url_prefix='/editor')
 bp.before_request(require_login)
+bp.before_request(forbid_guest)
 
 
 @bp.get('')

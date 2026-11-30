@@ -6,6 +6,8 @@
 <link rel="stylesheet" href="{{ url_for('static', filename='css/button.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/field.css') }}">
 <link rel="stylesheet" href="{{ url_for('static', filename='css/auth.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/popup.css') }}">
+<script type="module" src="{{ url_for('static', filename='js/profile.js') }}"></script>
 {% endblock %}
 {% block header %}{% endblock %}
 {% block main_class %}screen screen--auth{% endblock %}
@@ -26,11 +28,13 @@
       <input class="ui-field__input" type="password" name="password" placeholder="Пароль" required autocomplete="current-password" spellcheck="false">
     </label>
     <button class="ui-btn ui-btn--accent auth__submit" type="submit">Войти</button>
-    {% if errors %}
+    {% if errors and not open_guest %}
     <ul class="ui-error">
       {% for error in errors %}<li>{{ error }}</li>{% endfor %}
     </ul>
     {% endif %}
   </form>
+  {% set guest_back = 'login' %}
+  {% include 'auth/guest.html' %}
 </div>
 {% endblock %}

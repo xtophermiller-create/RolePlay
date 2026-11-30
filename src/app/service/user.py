@@ -12,6 +12,51 @@ from werkzeug.security import check_password_hash, generate_password_hash
 _DUMMY_PASSWORD_HASH = generate_password_hash(secrets.token_urlsafe(32), method="scrypt")
 
 
+def create_guest(
+        *,
+        nickname: str,
+) -> Result[tuple]:
+    ''' Создание пустого гостя '''
+    res = validate_fields(nickname=nickname)
+    res_nickname = res['nickname']['checked']
+    if not res_nickname:
+        return Err(meta=f'Validation errors: {res_nickname.meta}', severity=Severity.ERROR)
+    nickname = res['nickname']['normal'].value
+
+    # заключаем транзакцию в try
+    try:
+        with txn() as s:
+            user_id = s.scalar(
+                select(func.nextval("users_id_seq"))
+            )
+
+            user = s.execute(
+                insert(User)
+                .values(
+                    id=user_id,
+                    login=f"guest{user_id}",
+                    password='4k5tDp1L55CK1JMb',
+                    is_guest=True,
+                    nickname=nickname
+                )
+                .returning(User)
+            ).scalar_one()
+
+        if user is None:
+            return Err(meta="User not found", severity=Severity.INFO)
+
+        return Ok(value=(user.id, user.login, user.nickname, user.avatar, user.is_admin, user.is_guest))
+
+    except IntegrityError:
+        return Err(meta="Login is taken", severity=Severity.INFO)
+    # критическая ошибка транзакции
+    except SQLAlchemyError:
+        return Err(meta=f"Database transaction failed", severity=Severity.CRITICAL)
+    # критическая ошибка при транзакции
+    except Exception:
+        return Err(meta=f"Unexpected transaction error", severity=Severity.CRITICAL)
+
+
 def create_user(
         *,
         login: str | None = None,
